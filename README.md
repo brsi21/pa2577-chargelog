@@ -55,4 +55,4 @@ Run `docker compose up --build` for local development on port 8080 with a separa
 
 The application containers run as an unprivileged user. The browser connects over a local tunnel. The demo has no login or database authentication. A real fleet application would need authenticated users, restricted database access, encrypted connections and billing-grade decimal arithmetic.
 
-PA2577 coursework example. The example code and deployment were prepared with AI assistance.
+
