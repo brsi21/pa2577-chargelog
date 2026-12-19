@@ -1,0 +1,17 @@
+name: pa2577-chargelog
+services:
+  price:
+    build: ./price
+  log:
+    build: ./log
+    environment:
+      PRICE_URL: http://price:3001
+      MONGO_URL: mongodb://mongo:27017
+    ports:
+      - "127.0.0.1:8080:3000"
+  mongo:
+    image: mongo:7.0
+    volumes:
+      - history:/data/db
+volumes:
+  history: {}

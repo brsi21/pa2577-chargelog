@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ChargeLog � Charging sessions</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6f3;color:#123733;font:16px system-ui}
+main{width:min(900px,92%);margin:5vh auto}header,form{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+header{justify-content:space-between;border-bottom:1px solid #cbd9d3;padding-bottom:20px}
+strong{font-size:23px;letter-spacing:-1px}small{color:#4b6a62;letter-spacing:1px;font-weight:600}
+b{background:#bcf775;border-radius:10px;padding:4px 11px;margin-right:8px}
+h1{font-size:clamp(28px,5vw,44px);letter-spacing:-1.6px;margin-bottom:8px}
+p{margin-top:0;line-height:1.55}section{border-radius:20px;padding:clamp(16px,4vw,32px);background:white;margin:24px 0}
+.dark{color:white;background:#103e39}label{flex:1;min-width:145px;font-size:14px}
+input,button{padding:14px;border:0;border-radius:9px;font:inherit;font-weight:600}
+input{display:block;width:100%;margin-top:9px;font-size:17px}
+button{background:#bcf775;color:#143e37;cursor:pointer;align-self:end}button:hover{background:#d6ff9e}
+output{display:block;font-size:21px;margin-top:24px;color:#ceffa0}
+table{width:100%;border-collapse:collapse;font-size:clamp(12px,2vw,15px)}
+td,th{padding:14px 3px;border-bottom:1px solid #dae5df;text-align:right}
+td:first-child,th:first-child{text-align:left}h2{margin:0;font-size:21px}
+</style>
+<main>
+<header><strong><b>?</b>ChargeLog</strong><small>PA2577 / EV DEMO</small></header>
+<h1>Charging sessions</h1>
+<p>Enter the energy delivered and the price per kWh. Only the energy fee is included.</p>
+<section class="dark">
+<form id="entry">
+<label>Energy (kWh)<input name="energy" type="number" step="0.01" min="0.01" max="2000" value="40" required></label>
+<label>Price (SEK/kWh)<input name="price" type="number" step="0.01" min="0" max="100" value="2.50" required></label>
+<button>Calculate &amp; save</button></form>
+<output id="result">Ready for a new session</output></section>
+<section><h2>Recent sessions</h2><p id="statusLine" role="status"></p>
+<table><thead><tr><th>Local time</th><th>kWh</th><th>SEK/kWh</th><th>Total SEK</th></tr></thead>
+<tbody id="rows"></tbody></table></section>
+<small>SYNTHETIC DATA ONLY � LAST 20 SESSIONS</small></main>
+<script>
+const form = document.querySelector('#entry');
+const result = document.querySelector('#result');
+const statusLine = document.querySelector('#statusLine');
+const rows = document.querySelector('#rows');
+async function loadHistory() {
+  try {
+    const response = await fetch('/api/sessions');
+    if (!response.ok) throw Error();
+    const sessions = await response.json();
+    rows.replaceChildren();
+    statusLine.textContent = sessions.length ? '' : 'No sessions yet. Save your first charge above.';
+    for (const item of sessions) {
+      const row = rows.insertRow();
+      for (const value of [new Date(item.time).toLocaleString('en-GB'),item.kWh,item.rate.toFixed(2),item.cost.toFixed(2)])
+        row.insertCell().textContent = value;
+    }
+  } catch { statusLine.textContent = 'History unavailable. Refresh when the database is ready.'; }
+}
+form.onsubmit = async event => {
+  event.preventDefault();
+  const button = form.querySelector('button');
+  button.disabled = true;
+  try {
+    const response = await fetch('/api/sessions', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({kWh:form.energy.valueAsNumber,rate:form.price.valueAsNumber})
+    });
+    const data = await response.json();
+    result.textContent = response.ok ? 'Saved � ' + data.cost.toFixed(2) + ' SEK' : data.error;
+    await loadHistory();
+  } catch { result.textContent = 'Connection interrupted. Check history before retrying.'; }
+  finally {button.disabled = false;}
+};
+loadHistory();
+</script></html>

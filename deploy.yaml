@@ -1,0 +1,133 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: chargelog
+---
+# This claim remains when MongoDB's pod is replaced.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: history
+  namespace: chargelog
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mongo
+  namespace: chargelog
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: mongo}
+  template:
+    metadata:
+      labels: {app: mongo}
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: mongo
+          image: mongo:7.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 27017
+          readinessProbe:
+            tcpSocket: {port: 27017}
+            periodSeconds: 4
+          volumeMounts:
+            - {name: history, mountPath: /data/db}
+      volumes:
+        - name: history
+          persistentVolumeClaim: {claimName: history}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mongo
+  namespace: chargelog
+spec:
+  selector: {app: mongo}
+  ports:
+    - {port: 27017, targetPort: 27017}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: price
+  namespace: chargelog
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: price}
+  template:
+    metadata:
+      labels: {app: price}
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: price
+          image: docker.io/brajesh312/chargelog-price:demo-18550-4283
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 3001
+          readinessProbe:
+            tcpSocket: {port: 3001}
+            periodSeconds: 4
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: ["ALL"]}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: price
+  namespace: chargelog
+spec:
+  selector: {app: price}
+  ports:
+    - {port: 3001, targetPort: 3001}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: log
+  namespace: chargelog
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: log}
+  template:
+    metadata:
+      labels: {app: log}
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: log
+          image: docker.io/brajesh312/chargelog-log:demo-18550-4283
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 3000
+          readinessProbe:
+            tcpSocket: {port: 3000}
+            periodSeconds: 4
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: ["ALL"]}
+          env:
+            - {name: PRICE_URL, value: "http://price:3001"}
+            - {name: MONGO_URL, value: "mongodb://mongo:27017"}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: log
+  namespace: chargelog
+spec:
+  selector: {app: log}
+  ports:
+    - {port: 3000, targetPort: 3000}
